@@ -1,0 +1,81 @@
+name: Rspack Export Bench
+run-name: ${{ inputs.scenario }} · ${{ inputs.engine }} · depth ${{ inputs.depth }} · ${{ inputs.samples }} rounds
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Workload (tree runs ESM and CommonJS)
+        type: choice
+        options: [tree, all, esm, cjs, mixed90, mixed50, barrel]
+        default: tree
+        required: true
+      engine:
+        description: Runtime
+        type: choice
+        options: [both, node, chromium]
+        default: both
+        required: true
+      depth:
+        description: Tree depth (1–5)
+        type: number
+        default: 5
+        required: true
+      samples:
+        description: Measured rounds per variant and engine (2–100)
+        type: number
+        default: 30
+        required: true
+      warmups:
+        description: Discarded rounds (0–10)
+        type: number
+        default: 2
+        required: true
+      seed:
+        description: Seed for export order and sample order
+        type: number
+        default: 15936
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.12.0'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - name: Install Chromium
+        if: inputs.engine != 'node'
+        run: ./node_modules/.bin/playwright install --with-deps --only-shell chromium
+      - name: Build, verify and measure
+        env:
+          SCENARIO: ${{ inputs.scenario }}
+          ENGINE: ${{ inputs.engine }}
+          DEPTH: ${{ inputs.depth }}
+          SAMPLES: ${{ inputs.samples }}
+          WARMUPS: ${{ inputs.warmups }}
+          SEED: ${{ inputs.seed }}
+        run: |
+          npm run bench -- --scenario "$SCENARIO" --engine "$ENGINE" --depth "$DEPTH" \
+            --samples "$SAMPLES" --warmups "$WARMUPS" --seed "$SEED"
+          cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload raw samples and report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: rspack-export-bench
+          path: results/
+          if-no-files-found: warn
+          retention-days: 30

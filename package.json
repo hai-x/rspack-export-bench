@@ -1,0 +1,17 @@
+{
+  "name": "rspack-export-bench",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.14" },
+  "scripts": {
+    "bench": "node --max-old-space-size=4096 src/bench.mjs",
+    "test": "node --test",
+    "smoke": "node src/bench.mjs --engine node --scenario all --depth 1 --samples 2 --warmups 0"
+  },
+  "devDependencies": {
+    "@rspack/core": "2.3.7",
+    "@swc/core": "1.16.32",
+    "acorn": "8.19.2",
+    "playwright": "1.66.1"
+  }
+}
